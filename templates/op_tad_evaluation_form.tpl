@@ -4,7 +4,7 @@
         <{$smarty.const._MA_TADEVALUA_EVALUATION_TITLE}>
         </label>
         <div class="col-sm-4">
-            <input type="text" name="evaluation_title" id="evaluation_title" class="form-control" value="<{$evaluation_title|default:''}>" placeholder="<{$smarty.const._MA_TADEVALUA_EVALUATION_TITLE}>">
+            <input type="text" name="evaluation_title" id="evaluation_title" class="form-control" value="<{$evaluation_title|default:''|escape:'html'}>" placeholder="<{$smarty.const._MA_TADEVALUA_EVALUATION_TITLE}>">
         </div>
         <div class="col-sm-2 col-form-label text-sm-right text-sm-end control-label" id="label_evaluation_enable">
         <{$smarty.const._MA_TADEVALUA_EVALUATION_ENABLE}>
@@ -35,6 +35,7 @@
         <!--評鑑編號-->
         <input type='hidden' name="evaluation_sn" value="<{$evaluation_sn|default:''}>">
         <input type="hidden" name="op" value="<{$next_op|default:''}>">
+        <{$token_html|default:''}>
         <{if $evaluation_sn|default:false}>
             <a href="../index.php?evaluation_sn=<{$evaluation_sn|default:''}>" class="btn btn-success"><{$smarty.const._MA_TADEVALUA_EVALUATION_VIEW}></a>
         <{/if}>
@@ -54,6 +55,7 @@
                     <form action="<{$action|default:''}>" method="post" id="myForm" enctype="multipart/form-data">
                         <input type="hidden" name="op" value="tad_evaluation_import">
                         <input type="hidden" name="evaluation_sn" value="<{$evaluation_sn|default:''}>">
+                        <{$token_html|default:''}>
                         <{$all_files|default:''}>
 
                         <div class="text-center">
@@ -65,7 +67,7 @@
                 <div class="col-sm-6">
                     <div class="jumbotron bg-light p-5 rounded-lg m-3">
                         <{$smarty.const._MA_TADEVALUA_EVALUATION_IMPORT_PATH}><br>
-                        <div style="color:blue;"><{$evaluation_path|default:''}></div>
+                        <div style="color:blue;"><{$evaluation_path|default:''|escape:'html'}></div>
                     </div>
                 </div>
             <{/if}>
@@ -86,7 +88,7 @@
                 </form>
                 </div>
             <{else}>
-                <div class="col-sm-6"></div>
+                <div class="col-sm-6">
                     <div class="jumbotron bg-light p-5 rounded-lg m-3">
                         <{$smarty.const._MA_TADEVALUA_EVALUATION_IMPORT_FILES}>
                     </div>

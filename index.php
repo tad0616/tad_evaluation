@@ -1,7 +1,6 @@
 <?php
 use Xmf\Request;
 use XoopsModules\Tadtools\FancyBox;
-use XoopsModules\Tadtools\SweetAlert;
 use XoopsModules\Tadtools\Utility;
 /*-----------引入檔案區--------------*/
 require __DIR__ . '/header.php';
@@ -15,17 +14,6 @@ $file_sn = Request::getInt('file_sn');
 $cate_sn = Request::getInt('cate_sn');
 
 switch ($op) {
-    //輸入表格
-    case 'tad_evaluation_form':
-        tad_evaluation_form($evaluation_sn);
-        break;
-
-    //刪除資料
-    case 'delete_tad_evaluation':
-        delete_tad_evaluation($evaluation_sn);
-        header("location: {$_SERVER['PHP_SELF']}");
-        exit;
-
     //預設動作
     default:
         if (empty($evaluation_sn)) {
@@ -81,20 +69,15 @@ function list_tad_evaluation()
         $i++;
     }
 
-    //刪除確認的JS
-    $xoopsTpl->assign('action', $_SERVER['PHP_SELF']);
+    $xoopsTpl->assign('action', 'index.php');
     $xoopsTpl->assign('all_content', $all_content);
     $xoopsTpl->assign('now_op', 'list_tad_evaluation');
-    if ($tad_evaluation_adm) {
-        $SweetAlert = new SweetAlert();
-        $SweetAlert->render("delete_tad_evaluation_func", "index.php?op=delete_tad_evaluation&evaluation_sn=", 'evaluation_sn');
-    }
 }
 
 //以流水號秀出某筆tad_evaluation資料內容
 function show_tad_evaluation($evaluation_sn = '')
 {
-    global $xoopsDB, $xoopsTpl, $xoopsModuleConfig, $xoTheme;
+    global $xoopsDB, $xoopsTpl, $xoopsModuleConfig, $xoTheme, $tad_evaluation_adm;
 
     if (empty($evaluation_sn)) {
         return;
@@ -105,6 +88,11 @@ function show_tad_evaluation($evaluation_sn = '')
     $result = Utility::query($sql, 'i', [$evaluation_sn]) or Utility::web_error($sql, __FILE__, __LINE__);
 
     $all = $xoopsDB->fetchArray($result);
+
+    //評鑑不存在，或未啟用且非管理員時不顯示
+    if (empty($all) || ('1' != $all['evaluation_enable'] && !$tad_evaluation_adm)) {
+        redirect_header('index.php', 3, _MD_TADEVALUA_EVALUATION_EMPTY);
+    }
 
     foreach ($all as $k => $v) {
         $$k = $v;
@@ -117,7 +105,7 @@ function show_tad_evaluation($evaluation_sn = '')
     }
 
     $xoopsTpl->assign('evaluation_sn', $evaluation_sn);
-    $xoopsTpl->assign('evaluation_title', "<a href='{$_SERVER['PHP_SELF']}?evaluation_sn={$evaluation_sn}'>{$evaluation_title}</a>");
+    $xoopsTpl->assign('evaluation_title', "<a href='index.php?evaluation_sn={$evaluation_sn}'>" . htmlspecialchars((string) $evaluation_title, ENT_QUOTES, 'UTF-8') . '</a>');
     $xoopsTpl->assign('evaluation_description', $evaluation_description);
     $xoopsTpl->assign('evaluation_enable', $evaluation_enable);
     $xoopsTpl->assign('evaluation_uid', $uid_name);
@@ -141,10 +129,17 @@ function show_tad_evaluation($evaluation_sn = '')
 //顯示檔案內容
 function show_file($evaluation_sn, $cate_sn, $file_sn)
 {
+    global $tad_evaluation_adm;
+
     $evaluation = get_tad_evaluation($evaluation_sn);
-    $cate_path = get_tad_evaluation_cate_path($evaluation_sn, $cate_sn);
     $file = get_tad_evaluation_files($evaluation_sn, $cate_sn, $file_sn);
-    $real_url = XOOPS_URL . "/uploads/tad_evaluation/{$evaluation['evaluation_title']}/{$cate_path}/{$file['file_name']}";
+    //評鑑或檔案不存在，或評鑑未啟用且非管理員時不轉址
+    if (empty($evaluation) || empty($file) || ('1' != $evaluation['evaluation_enable'] && !$tad_evaluation_adm)) {
+        redirect_header('index.php', 3, _MD_TADEVALUA_EVALUATION_EMPTY);
+    }
+
+    $cate_path = get_tad_evaluation_cate_path($evaluation_sn, $cate_sn);
+    $real_url = XOOPS_URL . '/uploads/tad_evaluation/' . evaluation_url_path($evaluation['evaluation_title'], $cate_path, $file['file_name']);
     header("location: $real_url");
     exit;
 }

@@ -5,7 +5,8 @@ use XoopsModules\Tadtools\VideoJs;
 require __DIR__ . '/header.php';
 header('HTTP/1.1 200 OK');
 $xoopsLogger->activated = false;
-Utility::get_jquery();
+//此頁未載入佈景，取回 jQuery 載入語法直接輸出
+$jquery = Utility::get_jquery(false, 'return');
 
 $id = Request::getString('id');
 $file = Request::getString('file');

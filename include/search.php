@@ -4,6 +4,10 @@
 function tad_evaluation_search($queryarray, $andor, $limit, $offset, $userid)
 {
     global $xoopsDB;
+    $userid = (int) $userid;
+    //只允許 AND / OR，避免任意字串串入 SQL
+    $andor = ('OR' === strtoupper((string) $andor)) ? 'OR' : 'AND';
+    $arr = [];
     if (is_array($queryarray)) {
         foreach ($queryarray as $k => $v) {
             $arr[$k] = $xoopsDB->escape($v);

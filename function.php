@@ -14,6 +14,12 @@ function change_charset($str, $OS2Web = true)
 {
     global $xoopsModuleConfig;
 
+    // 避免 null 傳入 iconv() 造成棄用警告
+    $str = (string) $str;
+    if ('' === $str) {
+        return $str;
+    }
+
     if ('Auto' !== $xoopsModuleConfig['os_charset'] and '' != $xoopsModuleConfig['os_charset']) {
         $os_charset = $xoopsModuleConfig['os_charset'];
     } else {
@@ -29,6 +35,53 @@ function change_charset($str, $OS2Web = true)
     }
 
     return $str;
+}
+
+//取得評鑑資料夾的實體路徑（作業系統編碼）
+//標題無效或路徑不在 uploads/tad_evaluation 底下時回傳 false；$must_exist 為 false 時供建立或改名用，不要求目錄已存在
+function get_evaluation_dir($evaluation_title = '', $must_exist = true)
+{
+    $base_dir = realpath(XOOPS_ROOT_PATH . '/uploads/tad_evaluation');
+    if (false === $base_dir) {
+        return false;
+    }
+
+    $dirname = trim(str_replace(['/', '\\', "\0"], '', (string) $evaluation_title));
+    if ('' === $dirname || '.' === $dirname || '..' === $dirname) {
+        return false;
+    }
+
+    $fs_dirname = change_charset($dirname, false);
+    if (false === $fs_dirname || '' === $fs_dirname) {
+        return false;
+    }
+
+    $path = $base_dir . DIRECTORY_SEPARATOR . $fs_dirname;
+    if (!$must_exist) {
+        return $path;
+    }
+
+    $real_path = realpath($path);
+    if (false === $real_path || !is_dir($real_path) || 0 !== strpos($real_path, $base_dir . DIRECTORY_SEPARATOR)) {
+        return false;
+    }
+
+    return $real_path;
+}
+
+//將評鑑標題、分類路徑、檔名組成網址路徑（逐段編碼）
+function evaluation_url_path(...$parts)
+{
+    $segments = [];
+    foreach ($parts as $part) {
+        foreach (explode('/', (string) $part) as $segment) {
+            if ('' !== $segment) {
+                $segments[] = rawurlencode($segment);
+            }
+        }
+    }
+
+    return implode('/', $segments);
 }
 
 //以流水號取得某筆tad_evaluation資料
@@ -108,7 +161,9 @@ function db_files($admin_tool, $icon, $mode, $evaluation_sn, $of_cate_sn = 0, $l
     if ($old_level == $start and 'edit' === $mode) {
         //後台編輯模式
         if ($cate_count) {
-            $TreeTable = new TreeTable(false, 'cate_sn', 'of_cate_sn', "#treetbl{$treeID}", 'save_drag.php', '.folder', '#save_msg', true, '.sort', 'save_sort.php', '#save_msg');
+            //排序時限定本評鑑，並帶入 XOOPS Token
+            $sort_url = 'save_sort.php?evaluation_sn=' . (int) $evaluation_sn . '&XOOPS_TOKEN_REQUEST=' . $GLOBALS['xoopsSecurity']->createToken();
+            $TreeTable = new TreeTable(false, 'cate_sn', 'of_cate_sn', "#treetbl{$treeID}", 'save_drag.php', '.folder', '#save_msg', true, '.sort', $sort_url, '#save_msg');
             $TreeTable->render();
         }
         $data = "
@@ -134,7 +189,10 @@ function db_files($admin_tool, $icon, $mode, $evaluation_sn, $of_cate_sn = 0, $l
 
     $level++;
 
-    $data .= get_cate_files($evaluation_sn, 0);
+    //根目錄的檔案只在最外層輸出一次，避免遞迴時重複
+    if ($old_level == $start) {
+        $data .= get_cate_files($evaluation_sn, 0);
+    }
 
     $sql = 'SELECT * FROM `' . $xoopsDB->prefix('tad_evaluation_cate') . '` WHERE `evaluation_sn` =? AND `of_cate_sn`=? ORDER BY `cate_sort`';
     $result = Utility::query($sql, 'ii', [$evaluation_sn, $of_cate_sn]) or Utility::web_error($sql, __FILE__, __LINE__);
@@ -146,9 +204,7 @@ function db_files($admin_tool, $icon, $mode, $evaluation_sn, $of_cate_sn = 0, $l
 
         $class = (empty($of_cate_sn)) ? '' : "class='child-of-cate_sn-_{$of_cate_sn}'";
 
-        $title = $cate_title;
-
-        $title = addslashes($title);
+        $title = htmlspecialchars((string) $cate_title, ENT_QUOTES, 'UTF-8');
 
         $parent = empty($of_cate_sn) ? '' : "data-tt-parent-id='$of_cate_sn'";
 
@@ -208,35 +264,27 @@ function get_cate_files($evaluation_sn = '', $cate_sn = '')
             $ext = mb_strtolower($ff);
         }
 
-        $cate_path = addslashes($cate_path);
-        $file_name = addslashes($file_name);
+        //網址逐段編碼，避免檔名中的特殊字元破壞連結
+        $url = XOOPS_URL . '/uploads/tad_evaluation/' . evaluation_url_path($evaluation['evaluation_title'], $cate_path, $file_name);
+        $ext_hash = '#.' . rawurlencode($ext);
 
         if (in_array($ext, $img_ext)) {
             $other = "rel=\"gallery{$cate_sn}\" target='_blank'";
-            $href = XOOPS_URL . "/uploads/tad_evaluation/{$evaluation['evaluation_title']}/{$cate_path}/{$file_name}#.{$ext}";
+            $href = $url . $ext_hash;
         } elseif (in_array($ext, $video_ext)) {
             $other = 'data-fancybox-type="iframe"';
-            $url = XOOPS_URL . "/uploads/tad_evaluation/{$evaluation['evaluation_title']}/{$cate_path}/{$file_name}";
-            $href = "player.php?id=evaluation_player_{$evaluation_sn}&file={$url}&ext=.{$ext}";
+            $href = "player.php?id=evaluation_player_{$evaluation_sn}&file=" . rawurlencode($url) . '&ext=' . rawurlencode(".{$ext}");
         } elseif (in_array($ext, $iframe_ext)) {
             $other = 'data-fancybox-type="iframe"';
-            $href = XOOPS_URL . "/uploads/tad_evaluation/{$evaluation['evaluation_title']}/{$cate_path}/{$file_name}#.{$ext}";
-        } elseif (in_array($ext, $office_ext)) {
-            if (in_array($ext, $ppt_ext)) {
-                $max_size = 10485760;
-            } elseif (in_array($ext, $doc_ext) or in_array($ext, $xls_ext)) {
-                $max_size = 5242880;
-            }
-            $filesize = filesize(XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$evaluation['evaluation_title']}/{$cate_path}/{$file_name}");
-            $other = "target='_blank'";
-            $href = XOOPS_URL . "/uploads/tad_evaluation/{$evaluation['evaluation_title']}/{$cate_path}/{$file_name}#.{$ext}";
+            $href = $url . $ext_hash;
         } else {
             $other = "target='_blank'";
-            $href = XOOPS_URL . "/uploads/tad_evaluation/{$evaluation['evaluation_title']}/{$cate_path}/{$file_name}#.{$ext}";
+            $href = $url . $ext_hash;
         }
+        $href = htmlspecialchars($href, ENT_QUOTES, 'UTF-8');
         $class = (empty($cate_sn)) ? '' : "class='child-of-cate_sn-_{$cate_sn}'";
 
-        $file_desc = addslashes($file_desc);
+        $file_desc = htmlspecialchars((string) $file_desc, ENT_QUOTES, 'UTF-8');
         $_SESSION['file_count2']++;
         $data .= "
         <tr data-tt-id='file_{$file_sn}' data-tt-parent-id='$cate_sn' id='file_sn-_{$file_sn}' $class style='letter-spacing: 0em;'>

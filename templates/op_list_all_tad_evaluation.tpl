@@ -34,7 +34,7 @@
             <tbody>
             <{foreach from=$all_content item=data}>
                 <tr>
-                <td class="text-nowrap"><a href="main.php?evaluation_sn=<{$data.evaluation_sn}>"><{$data.evaluation_title}></a></td>
+                <td class="text-nowrap"><a href="main.php?evaluation_sn=<{$data.evaluation_sn}>"><{$data.evaluation_title|escape:'html'}></a></td>
                 <td class="text-nowrap">
                     <{if $data.evaluation_enable=='1'}><{$smarty.const._YES}><{else}><{$smarty.const._NO}><{/if}>
                     <i class="fa fa-folder-open" aria-hidden="true"></i> <span class="sr-only visually-hidden"><{$smarty.const._MA_TADEVALUA_EVALUATION_CATES|default:'Categories'}></span><{$data.evaluation_cates}>
@@ -42,7 +42,7 @@
                 </td>
                 <td class="text-nowrap"><{$data.evaluation_uid}></td>
                 <td class="text-nowrap"><{$data.evaluation_date}></td>
-                <td><a href="main.php?evaluation_sn=<{$data.evaluation_sn}>"><{$data.evaluation_path}></a></td>
+                <td><a href="main.php?evaluation_sn=<{$data.evaluation_sn}>"><{$data.evaluation_path|escape:'html'}></a></td>
 
                 <td class="text-nowrap">
                     <a href="zip.php?evaluation_sn=<{$data.evaluation_sn}>" class="btn btn-mini btn-success"><i class="fa fa-download" aria-hidden="true"></i> <{$smarty.const._MA_TADEVALUA_EVALUATION_EXPORT}></a>

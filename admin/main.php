@@ -3,7 +3,7 @@ use Xmf\Request;
 use XoopsModules\Tadtools\CkEditor;
 use XoopsModules\Tadtools\FancyBox;
 use XoopsModules\Tadtools\FormValidator;
-use XoopsModules\Tadtools\SweetAlert;
+use XoopsModules\Tadtools\SweetAlert2;
 use XoopsModules\Tadtools\Utility;
 use XoopsModules\Tadtools\Wcag;
 /*-----------引入檔案區--------------*/
@@ -17,24 +17,25 @@ $evaluation_sn = Request::getInt('evaluation_sn');
 $file_sn = Request::getInt('file_sn');
 $cate_sn = Request::getInt('cate_sn');
 
-switch ($op) {
+//會異動資料的動作只接受 POST，且必須通過 XOOPS Token 驗證
+if (in_array($op, ['insert_tad_evaluation', 'update_tad_evaluation', 'delete_tad_evaluation', 'tad_evaluation_import'], true)) {
+    if ('POST' !== Request::getMethod() || !$GLOBALS['xoopsSecurity']->check()) {
+        redirect_header('main.php', 3, implode('<br>', $GLOBALS['xoopsSecurity']->getErrors()));
+    }
+}
 
-    //替換資料
-    case 'replace_tad_evaluation':
-        replace_tad_evaluation();
-        header("location: {$_SERVER['PHP_SELF']}");
-        exit;
+switch ($op) {
 
     //新增資料
     case 'insert_tad_evaluation':
         $evaluation_sn = insert_tad_evaluation();
-        header("location: {$_SERVER['PHP_SELF']}?evaluation_sn=$evaluation_sn");
+        header("location: main.php?evaluation_sn=$evaluation_sn");
         exit;
 
     //更新資料
     case 'update_tad_evaluation':
         update_tad_evaluation($evaluation_sn);
-        header("location: {$_SERVER['PHP_SELF']}?evaluation_sn=$evaluation_sn");
+        header("location: main.php?evaluation_sn=$evaluation_sn");
         exit;
 
     //更新資料
@@ -45,13 +46,13 @@ switch ($op) {
     //刪除資料
     case 'delete_tad_evaluation':
         delete_tad_evaluation($evaluation_sn);
-        header("location: {$_SERVER['PHP_SELF']}");
+        header('location: main.php');
         exit;
 
     //匯入檔案
     case 'tad_evaluation_import':
         tad_evaluation_import($evaluation_sn);
-        header("location: {$_SERVER['PHP_SELF']}?evaluation_sn=$evaluation_sn");
+        header("location: main.php?evaluation_sn=$evaluation_sn");
         exit;
 
     //預設動作
@@ -126,7 +127,8 @@ function tad_evaluation_form($evaluation_sn = '')
     $editor = $ck->render();
 
     $xoopsTpl->assign('evaluation_description_editor', $editor);
-    $xoopsTpl->assign('action', $_SERVER['PHP_SELF']);
+    $xoopsTpl->assign('action', 'main.php');
+    $xoopsTpl->assign('token_html', $GLOBALS['xoopsSecurity']->getTokenHTML());
     $xoopsTpl->assign('now_op', 'tad_evaluation_form');
     $xoopsTpl->assign('next_op', $op);
 }
@@ -137,18 +139,19 @@ function insert_tad_evaluation()
     global $xoopsDB, $xoopsUser;
 
     //取得使用者編號
-    $uid = ($xoopsUser) ? $xoopsUser->uid() : '';
+    $uid = ($xoopsUser) ? $xoopsUser->uid() : 0;
 
-    $_POST['evaluation_title'] = trim(str_replace(['/', '\\', '..', "\0"], '', (string) $_POST['evaluation_title']));
-    $_POST['evaluation_description'] = Wcag::amend($_POST['evaluation_description']);
+    $evaluation_title = get_post_evaluation_title();
+    $evaluation_description = Wcag::amend(Request::getText('evaluation_description', '', 'POST'));
+    $evaluation_enable = '0' === Request::getString('evaluation_enable', '1', 'POST') ? '0' : '1';
 
     $sql = 'INSERT INTO `' . $xoopsDB->prefix('tad_evaluation') . '`
     (`evaluation_title`, `evaluation_description`, `evaluation_enable`, `evaluation_uid`, `evaluation_date`)
     VALUES (?, ?, ?, ?, ?)';
     Utility::query($sql, 'sssis', [
-        $_POST['evaluation_title'],
-        $_POST['evaluation_description'],
-        $_POST['evaluation_enable'],
+        $evaluation_title,
+        $evaluation_description,
+        $evaluation_enable,
         $uid,
         date('Y-m-d H:i:s', xoops_getUserTimestamp(time())),
     ]) or Utility::web_error($sql, __FILE__, __LINE__);
@@ -156,9 +159,12 @@ function insert_tad_evaluation()
     //取得最後新增資料的流水編號
     $evaluation_sn = $xoopsDB->getInsertId();
 
-    $_POST['evaluation_title'] = change_charset($_POST['evaluation_title'], false);
-
-    Utility::mk_dir(XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$_POST['evaluation_title']}");
+    //上層 uploads/tad_evaluation 已確認存在，直接建立評鑑資料夾
+    $dir = get_evaluation_dir($evaluation_title, false);
+    //比照 Utility::mk_dir() 讓 FTP 帳號也能寫入
+    if ($dir && !file_exists($dir) && mkdir($dir, 0777)) {
+        chmod($dir, 0777);
+    }
 
     return $evaluation_sn;
 }
@@ -169,11 +175,16 @@ function update_tad_evaluation($evaluation_sn = '')
     global $xoopsDB, $xoopsUser;
     $evaluation = get_tad_evaluation($evaluation_sn);
 
-    //取得使用者編號
-    $uid = ($xoopsUser) ? $xoopsUser->uid() : '';
+    if (empty($evaluation)) {
+        redirect_header('main.php', 3, _MD_TADEVALUA_EVALUATION_EMPTY);
+    }
 
-    $_POST['evaluation_title'] = trim(str_replace(['/', '\\', '..', "\0"], '', (string) $_POST['evaluation_title']));
-    $_POST['evaluation_description'] = Wcag::amend($_POST['evaluation_description']);
+    //取得使用者編號
+    $uid = ($xoopsUser) ? $xoopsUser->uid() : 0;
+
+    $evaluation_title = get_post_evaluation_title();
+    $evaluation_description = Wcag::amend(Request::getText('evaluation_description', '', 'POST'));
+    $evaluation_enable = '0' === Request::getString('evaluation_enable', '1', 'POST') ? '0' : '1';
 
     $sql = 'UPDATE `' . $xoopsDB->prefix('tad_evaluation') . '` SET
     `evaluation_title` = ?,
@@ -183,26 +194,38 @@ function update_tad_evaluation($evaluation_sn = '')
     `evaluation_date` = ?
     WHERE `evaluation_sn` = ?';
     Utility::query($sql, 'sssisi', [
-        $_POST['evaluation_title'],
-        $_POST['evaluation_description'],
-        $_POST['evaluation_enable'],
+        $evaluation_title,
+        $evaluation_description,
+        $evaluation_enable,
         $uid,
         date('Y-m-d H:i:s', xoops_getUserTimestamp(time())),
         $evaluation_sn,
     ]) or Utility::web_error($sql, __FILE__, __LINE__);
 
-    $_POST['evaluation_title'] = change_charset($_POST['evaluation_title'], false);
-    $evaluation['evaluation_title'] = change_charset($evaluation['evaluation_title'], false);
+    $old_dir = get_evaluation_dir($evaluation['evaluation_title'], true);
+    $new_dir = get_evaluation_dir($evaluation_title, false);
 
-    if (is_dir(XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$evaluation['evaluation_title']}")) {
-        if ($evaluation['evaluation_title'] != $_POST['evaluation_title']) {
-            rename(XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$evaluation['evaluation_title']}", XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$_POST['evaluation_title']}");
+    if ($old_dir) {
+        //標題變更時改名資料夾，但不覆蓋已存在的資料夾
+        if ($new_dir && $evaluation['evaluation_title'] !== $evaluation_title && !file_exists($new_dir)) {
+            rename($old_dir, $new_dir);
         }
-    } else {
-        Utility::mk_dir(XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$_POST['evaluation_title']}");
+    } elseif ($new_dir && !file_exists($new_dir) && mkdir($new_dir, 0777)) {
+        chmod($new_dir, 0777);
     }
 
     return $evaluation_sn;
+}
+
+//取得表單送出的評鑑標題（移除路徑字元），空白時退回上一頁
+function get_post_evaluation_title()
+{
+    $evaluation_title = trim(str_replace(['/', '\\', '..', "\0"], '', Request::getString('evaluation_title', '', 'POST')));
+    if ('' === $evaluation_title) {
+        redirect_header('main.php', 3, _MA_TADEVALUA_EVALUATION_TITLE_REQUIRED);
+    }
+
+    return $evaluation_title;
 }
 
 //列出所有tad_evaluation資料
@@ -249,17 +272,24 @@ function list_all_tad_evaluation()
     //刪除確認的JS
 
     $xoopsTpl->assign('bar', $bar);
-    $xoopsTpl->assign('action', $_SERVER['PHP_SELF']);
+    $xoopsTpl->assign('action', 'main.php');
     $xoopsTpl->assign('all_content', $all_content);
     $xoopsTpl->assign('now_op', 'list_all_tad_evaluation');
-    $SweetAlert = new SweetAlert();
-    $SweetAlert->render("delete_tad_evaluation_func", "main.php?op=delete_tad_evaluation&evaluation_sn=", 'evaluation_sn');
+
+    //刪除改以 POST 送出，Token 放在 POST 欄位中
+    $token = $GLOBALS['xoopsSecurity']->createToken();
+    $SweetAlert2 = new SweetAlert2();
+    $SweetAlert2->setVar('method', 'post');
+    $SweetAlert2->render('delete_tad_evaluation_func', "main.php?op=delete_tad_evaluation&XOOPS_TOKEN_REQUEST={$token}&evaluation_sn=", 'evaluation_sn');
 }
 
 //刪除tad_evaluation某筆資料資料
 function delete_tad_evaluation($evaluation_sn = '')
 {
     global $xoopsDB;
+    if (empty(get_tad_evaluation($evaluation_sn))) {
+        redirect_header('main.php', 3, _MD_TADEVALUA_EVALUATION_EMPTY);
+    }
     delete_tad_evaluation_cate($evaluation_sn, true);
     $sql = 'DELETE FROM `' . $xoopsDB->prefix('tad_evaluation') . '` WHERE `evaluation_sn` = ?';
     Utility::query($sql, 'i', [$evaluation_sn]) or Utility::web_error($sql, __FILE__, __LINE__);
@@ -280,6 +310,9 @@ function show_one_tad_evaluation($evaluation_sn = '')
     $result = Utility::query($sql, 'i', [$evaluation_sn]) or Utility::web_error($sql, __FILE__, __LINE__);
 
     $all = $xoopsDB->fetchArray($result);
+    if (empty($all)) {
+        redirect_header('main.php', 3, _MD_TADEVALUA_EVALUATION_EMPTY);
+    }
 
     //以下會產生這些變數： $evaluation_sn , $evaluation_title , $evaluation_description , $evaluation_enable , $evaluation_uid , $evaluation_date
     foreach ($all as $k => $v) {
@@ -309,11 +342,8 @@ function show_one_tad_evaluation($evaluation_sn = '')
     $xoopsTpl->assign('title', $evaluation_title);
     $xoopsTpl->assign('evaluation_path', XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$evaluation_title}/");
 
-    $evaluation_title = change_charset($evaluation_title, false);
-
-    $dir = XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$evaluation_title}/";
-
-    $all_files = directory_list($dir);
+    $dir = get_evaluation_dir($evaluation_title, true);
+    $all_files = $dir ? directory_list($dir) : [];
 
     $_SESSION['dir_count'] = $_SESSION['file_count'] = $_SESSION['pass_count'] = 0;
     $all = array_to_dir($all_files);
@@ -351,7 +381,9 @@ function array_to_dir($all_files, $of_cate_sn = 0, $level = 0)
         $i = $_SESSION['i'];
         if (is_array($files)) {
             $dir_name = change_charset($dir_name, true);
-            $dir_name = in_array($dir_name, $ignored) ? "<del>{$dir_name}</del>" : $dir_name;
+            $is_ignored = in_array($dir_name, $ignored);
+            $dir_name = htmlspecialchars((string) $dir_name, ENT_QUOTES, 'UTF-8');
+            $dir_name = $is_ignored ? "<del>{$dir_name}</del>" : $dir_name;
 
             $_SESSION['dir_count']++;
 
@@ -370,7 +402,9 @@ function array_to_dir($all_files, $of_cate_sn = 0, $level = 0)
                 $_SESSION['file_sn']++;
             }
 
-            if (in_array($files, $ignored) or '~$' === mb_substr($files, 0, 2)) {
+            $is_ignored = (in_array($files, $ignored) || '~$' === mb_substr($files, 0, 2));
+            $files = htmlspecialchars((string) $files, ENT_QUOTES, 'UTF-8');
+            if ($is_ignored) {
                 $files = "<del>{$files}</del>";
                 $_SESSION['pass_count']++;
             } else {
@@ -394,18 +428,21 @@ function array_to_dir($all_files, $of_cate_sn = 0, $level = 0)
 function tad_evaluation_import($evaluation_sn = '')
 {
     $evaluation = get_tad_evaluation($evaluation_sn);
-    delete_tad_evaluation_cate($evaluation_sn, false);
+    //先確認評鑑與資料夾有效，再清除舊的匯入資料
+    $dir = empty($evaluation) ? false : get_evaluation_dir($evaluation['evaluation_title'], true);
+    if (!$dir) {
+        redirect_header('main.php', 3, _MD_TADEVALUA_EVALUATION_EMPTY);
+    }
 
-    $evaluation_title = change_charset($evaluation['evaluation_title'], false);
-    $dir = XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$evaluation_title}/";
+    delete_tad_evaluation_cate($evaluation_sn, false);
 
     $all_files = directory_list($dir);
 
-    dir_to_db($evaluation_sn, $all_files);
+    dir_to_db($evaluation_sn, $all_files, 0, 0, $dir);
 }
 
-//把陣列直接存入資料庫
-function dir_to_db($evaluation_sn, $all_files, $of_cate_sn = 0, $level = 0)
+//把陣列直接存入資料庫（$dir_path 為目前層的實體路徑）
+function dir_to_db($evaluation_sn, $all_files, $of_cate_sn = 0, $level = 0, $dir_path = '')
 {
     global $xoopsModuleConfig;
 
@@ -426,14 +463,16 @@ function dir_to_db($evaluation_sn, $all_files, $of_cate_sn = 0, $level = 0)
 
     foreach ($all_files as $dir_name => $files) {
         if (is_array($files)) {
+            $sub_dir_path = $dir_path . '/' . $dir_name;
             $dir_name = change_charset($dir_name, true);
             if (!in_array($dir_name, $ignored)) {
-                $cate_title = addslashes($dir_name);
-                save_tad_evaluation_cate($evaluation_sn, $cate_title, $_SESSION['cate_sn'], $of_cate_sn);
+                //參數化寫入，不需再 addslashes
+                save_tad_evaluation_cate($evaluation_sn, $dir_name, $_SESSION['cate_sn'], $of_cate_sn);
 
-                dir_to_db($evaluation_sn, $files, $_SESSION['cate_sn'], $level);
+                dir_to_db($evaluation_sn, $files, $_SESSION['cate_sn'], $level, $sub_dir_path);
             }
         } else {
+            $file_src = $dir_path . '/' . $files;
             $files = change_charset($files, true);
 
             if (!empty($level)) {
@@ -441,8 +480,7 @@ function dir_to_db($evaluation_sn, $all_files, $of_cate_sn = 0, $level = 0)
             }
 
             if (!in_array($files, $ignored) and '~$' !== mb_substr($files, 0, 2)) {
-                $file_name = addslashes($files);
-                save_tad_evaluation_files($evaluation_sn, $file_name, $_SESSION['file_sn'], $of_cate_sn);
+                save_tad_evaluation_files($evaluation_sn, $files, $_SESSION['file_sn'], $of_cate_sn, $file_src);
             }
         }
     }
@@ -460,18 +498,14 @@ function save_tad_evaluation_cate($evaluation_sn, $cate_title, $cate_sn, $of_cat
 }
 
 //新增資料到tad_evaluation_files中
-function save_tad_evaluation_files($evaluation_sn, $file_name, $file_sn, $cate_sn)
+function save_tad_evaluation_files($evaluation_sn, $file_name, $file_sn, $cate_sn, $file_src = '')
 {
     global $xoopsDB;
-    $evaluation = get_tad_evaluation($evaluation_sn);
 
-    $real_evaluation_title = change_charset($evaluation['evaluation_title'], false);
-    $real_file_name = change_charset($file_name, false);
-
-    $file_src = XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$real_evaluation_title}/{$real_file_name}";
-
-    $type = mime_content_type($file_src);
-    $size = (int) filesize($file_src);
+    //$file_src 為含分類子目錄的實體路徑
+    $is_file = '' !== $file_src && is_file($file_src);
+    $type = $is_file ? (string) mime_content_type($file_src) : '';
+    $size = $is_file ? (int) filesize($file_src) : 0;
 
     $filepart = explode('.', $file_name);
     foreach ($filepart as $ff) {
@@ -494,13 +528,19 @@ function delete_tad_evaluation_cate($evaluation_sn = '', $del_file = false)
     global $xoopsDB, $xoopsModuleConfig;
 
     $evaluation = get_tad_evaluation($evaluation_sn);
-
-    $real_evaluation_title = change_charset($evaluation['evaluation_title'], false);
-
-    $dirname = XOOPS_ROOT_PATH . "/uploads/tad_evaluation/{$real_evaluation_title}";
+    if (empty($evaluation)) {
+        return;
+    }
 
     if ($del_file) {
-        Utility::delete_directory($dirname);
+        //只刪除位於 uploads/tad_evaluation 內、且沒有其他評鑑同名共用的資料夾
+        $dirname = get_evaluation_dir($evaluation['evaluation_title'], true);
+        $sql = 'SELECT COUNT(*) FROM `' . $xoopsDB->prefix('tad_evaluation') . '` WHERE `evaluation_title` = ? AND `evaluation_sn` != ?';
+        $result = Utility::query($sql, 'si', [$evaluation['evaluation_title'], $evaluation_sn]) or Utility::web_error($sql, __FILE__, __LINE__);
+        list($same_title_count) = $xoopsDB->fetchRow($result);
+        if ($dirname && empty($same_title_count)) {
+            Utility::delete_directory($dirname);
+        }
     }
 
     $sql = 'DELETE FROM `' . $xoopsDB->prefix('tad_evaluation_cate') . '` WHERE `evaluation_sn` = ?';

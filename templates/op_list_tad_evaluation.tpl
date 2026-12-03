@@ -10,7 +10,7 @@
   <{foreach from=$all_content item=data}>
 
       <div class="well card card-body bg-light m-1">
-        <h2><a href='index.php?evaluation_sn=<{$data.evaluation_sn}>'><{$data.evaluation_title}></a></h2>
+        <h2><a href='index.php?evaluation_sn=<{$data.evaluation_sn}>'><{$data.evaluation_title|escape:'html'}></a></h2>
         <div style="font-size:75%;color:#333;text-align:right;">
           <{$data.evaluation_date}>
           <i class="icon-folder-open" aria-hidden="true"></i> <span class="sr-only visually-hidden"><{$smarty.const._MA_TADEVALUA_EVALUATION_CATES|default:'Categories'}></span><{$data.evaluation_cates}>
