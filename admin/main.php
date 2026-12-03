@@ -139,7 +139,7 @@ function insert_tad_evaluation()
     //取得使用者編號
     $uid = ($xoopsUser) ? $xoopsUser->uid() : '';
 
-    $_POST['evaluation_title'] = (string) $_POST['evaluation_title'];
+    $_POST['evaluation_title'] = trim(str_replace(['/', '\\', '..', "\0"], '', (string) $_POST['evaluation_title']));
     $_POST['evaluation_description'] = Wcag::amend($_POST['evaluation_description']);
 
     $sql = 'INSERT INTO `' . $xoopsDB->prefix('tad_evaluation') . '`
@@ -172,7 +172,7 @@ function update_tad_evaluation($evaluation_sn = '')
     //取得使用者編號
     $uid = ($xoopsUser) ? $xoopsUser->uid() : '';
 
-    $_POST['evaluation_title'] = (string) $_POST['evaluation_title'];
+    $_POST['evaluation_title'] = trim(str_replace(['/', '\\', '..', "\0"], '', (string) $_POST['evaluation_title']));
     $_POST['evaluation_description'] = Wcag::amend($_POST['evaluation_description']);
 
     $sql = 'UPDATE `' . $xoopsDB->prefix('tad_evaluation') . '` SET
@@ -428,7 +428,7 @@ function dir_to_db($evaluation_sn, $all_files, $of_cate_sn = 0, $level = 0)
         if (is_array($files)) {
             $dir_name = change_charset($dir_name, true);
             if (!in_array($dir_name, $ignored)) {
-                $cate_title = $myts->addSlashes($dir_name);
+                $cate_title = addslashes($dir_name);
                 save_tad_evaluation_cate($evaluation_sn, $cate_title, $_SESSION['cate_sn'], $of_cate_sn);
 
                 dir_to_db($evaluation_sn, $files, $_SESSION['cate_sn'], $level);
@@ -441,7 +441,7 @@ function dir_to_db($evaluation_sn, $all_files, $of_cate_sn = 0, $level = 0)
             }
 
             if (!in_array($files, $ignored) and '~$' !== mb_substr($files, 0, 2)) {
-                $file_name = $myts->addSlashes($files);
+                $file_name = addslashes($files);
                 save_tad_evaluation_files($evaluation_sn, $file_name, $_SESSION['file_sn'], $of_cate_sn);
             }
         }

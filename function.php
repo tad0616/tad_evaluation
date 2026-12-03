@@ -148,7 +148,7 @@ function db_files($admin_tool, $icon, $mode, $evaluation_sn, $of_cate_sn = 0, $l
 
         $title = $cate_title;
 
-        $title = $myts->addSlashes($title);
+        $title = addslashes($title);
 
         $parent = empty($of_cate_sn) ? '' : "data-tt-parent-id='$of_cate_sn'";
 
@@ -208,8 +208,8 @@ function get_cate_files($evaluation_sn = '', $cate_sn = '')
             $ext = mb_strtolower($ff);
         }
 
-        $cate_path = $myts->addSlashes($cate_path);
-        $file_name = $myts->addSlashes($file_name);
+        $cate_path = addslashes($cate_path);
+        $file_name = addslashes($file_name);
 
         if (in_array($ext, $img_ext)) {
             $other = "rel=\"gallery{$cate_sn}\" target='_blank'";
@@ -236,7 +236,7 @@ function get_cate_files($evaluation_sn = '', $cate_sn = '')
         }
         $class = (empty($cate_sn)) ? '' : "class='child-of-cate_sn-_{$cate_sn}'";
 
-        $file_desc = $myts->addSlashes($file_desc);
+        $file_desc = addslashes($file_desc);
         $_SESSION['file_count2']++;
         $data .= "
         <tr data-tt-id='file_{$file_sn}' data-tt-parent-id='$cate_sn' id='file_sn-_{$file_sn}' $class style='letter-spacing: 0em;'>

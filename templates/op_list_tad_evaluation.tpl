@@ -11,10 +11,10 @@
 
       <div class="well card card-body bg-light m-1">
         <h2><a href='index.php?evaluation_sn=<{$data.evaluation_sn}>'><{$data.evaluation_title}></a></h2>
-        <div style="font-size:75%;color:gray;text-align:right;">
+        <div style="font-size:75%;color:#333;text-align:right;">
           <{$data.evaluation_date}>
-          <i class="icon-folder-open"></i> <{$data.evaluation_cates}>
-          <i class="icon-file"></i> <{$data.evaluation_files}>
+          <i class="icon-folder-open" aria-hidden="true"></i> <span class="sr-only visually-hidden"><{$smarty.const._MA_TADEVALUA_EVALUATION_CATES|default:'Categories'}></span><{$data.evaluation_cates}>
+          <i class="icon-file" aria-hidden="true"></i> <span class="sr-only visually-hidden"><{$smarty.const._MA_TADEVALUA_EVALUATION_FILES|default:'Files'}></span><{$data.evaluation_files}>
         </div>
       </div>
 
