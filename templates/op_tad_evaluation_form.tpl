@@ -52,7 +52,7 @@
                     <i class="fa fa-file-text" aria-hidden="true"></i> <span class="sr-only visually-hidden"><{$smarty.const._MA_TADEVALUA_EVALUATION_FILES|default:'Files'}></span><{$file_count|default:''}>
                     <i class="fa fa-trash" aria-hidden="true"></i> <span class="sr-only visually-hidden"><{$smarty.const._TAD_DEL|default:'Delete'}></span><{$pass_count|default:''}>
 
-                    <form action="<{$action|default:''}>" method="post" id="myForm" enctype="multipart/form-data">
+                    <form action="<{$action|default:''}>" method="post" id="importForm" enctype="multipart/form-data">
                         <input type="hidden" name="op" value="tad_evaluation_import">
                         <input type="hidden" name="evaluation_sn" value="<{$evaluation_sn|default:''}>">
                         <{$token_html|default:''}>
@@ -75,17 +75,11 @@
             <{if $all_files|default:false}>
                 <div class="col-sm-6" id='sort'>
 
-                <form action="<{$action|default:''}>" method="post" id="myForm" enctype="multipart/form-data">
+                <div id="sortTree">
                     <i class="fa fa-folder-open" aria-hidden="true"></i> <span class="sr-only visually-hidden"><{$smarty.const._MA_TADEVALUA_EVALUATION_CATES|default:'Categories'}></span><{$dir_count2|default:''}>
                     <i class="fa fa-file-text" aria-hidden="true"></i> <span class="sr-only visually-hidden"><{$smarty.const._MA_TADEVALUA_EVALUATION_FILES|default:'Files'}></span><{$file_count2|default:''}>
                     <{$db_files|default:''}>
-                    <div class="text-center">
-                    <input type="hidden" name="op" value="save_tad_evaluation">
-                    <input type="hidden" name="evaluation_sn" value="<{$evaluation_sn|default:''}>">
-
-                    <!--button type="submit" class="btn btn-primary"><i class="fa fa-floppy-disk" aria-hidden="true"></i>  <{$smarty.const._TAD_SAVE}></button-->
-                    </div>
-                </form>
+                </div>
                 </div>
             <{else}>
                 <div class="col-sm-6">
@@ -96,5 +90,4 @@
             <{/if}>
         </div>
     </div>
-    <div id="save_msg"></div>
 <{/if}>

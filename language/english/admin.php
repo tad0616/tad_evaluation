@@ -15,3 +15,5 @@ define('_MA_TADEVALUA_EVALUATION_PULL_TO_SORT', 'Pull to sort');
 define('_MA_TADEVALUA_EVALUATION_SAVE_SORT_FAIL', 'Update failed!');
 define('_MA_TADEVALUA_EVALUATION_SAVE_SORT_OK', 'Sort complete!');
 define('_MA_TADEVALUA_EVALUATION_TITLE_REQUIRED', 'Please enter the evaluation name (path symbols only are not allowed).');
+define('_MA_TADEVALUA_EVALUATION_TITLE_EXISTS', 'An evaluation with the same name already exists. Please use another name.');
+define('_MA_TADEVALUA_EVALUATION_DIR_EXISTS', 'A folder with the new name already exists, so the original folder was not renamed. This evaluation now uses the existing folder; please check and import again.');

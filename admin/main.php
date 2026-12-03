@@ -142,6 +142,10 @@ function insert_tad_evaluation()
     $uid = ($xoopsUser) ? $xoopsUser->uid() : 0;
 
     $evaluation_title = get_post_evaluation_title();
+    //評鑑名稱即資料夾名稱，不允許重複，避免共用同一資料夾
+    if (evaluation_title_exists($evaluation_title)) {
+        redirect_header('main.php?op=tad_evaluation_form', 3, _MA_TADEVALUA_EVALUATION_TITLE_EXISTS);
+    }
     $evaluation_description = Wcag::amend(Request::getText('evaluation_description', '', 'POST'));
     $evaluation_enable = '0' === Request::getString('evaluation_enable', '1', 'POST') ? '0' : '1';
 
@@ -183,6 +187,9 @@ function update_tad_evaluation($evaluation_sn = '')
     $uid = ($xoopsUser) ? $xoopsUser->uid() : 0;
 
     $evaluation_title = get_post_evaluation_title();
+    if (evaluation_title_exists($evaluation_title, $evaluation_sn)) {
+        redirect_header("main.php?evaluation_sn={$evaluation_sn}", 3, _MA_TADEVALUA_EVALUATION_TITLE_EXISTS);
+    }
     $evaluation_description = Wcag::amend(Request::getText('evaluation_description', '', 'POST'));
     $evaluation_enable = '0' === Request::getString('evaluation_enable', '1', 'POST') ? '0' : '1';
 
@@ -207,14 +214,31 @@ function update_tad_evaluation($evaluation_sn = '')
 
     if ($old_dir) {
         //標題變更時改名資料夾，但不覆蓋已存在的資料夾
-        if ($new_dir && $evaluation['evaluation_title'] !== $evaluation_title && !file_exists($new_dir)) {
-            rename($old_dir, $new_dir);
+        if ($new_dir && $evaluation['evaluation_title'] !== $evaluation_title) {
+            if (!file_exists($new_dir)) {
+                rename($old_dir, $new_dir);
+            } elseif (realpath($new_dir) !== $old_dir) {
+                //目標是另一個既有資料夾（不是只差大小寫的同一資料夾），不改名並提示管理者
+                redirect_header("main.php?evaluation_sn={$evaluation_sn}", 5, _MA_TADEVALUA_EVALUATION_DIR_EXISTS);
+            }
         }
     } elseif ($new_dir && !file_exists($new_dir) && mkdir($new_dir, 0777)) {
         chmod($new_dir, 0777);
     }
 
     return $evaluation_sn;
+}
+
+//檢查是否已有相同名稱的評鑑（$exclude_sn 為修改時排除自己）
+function evaluation_title_exists($evaluation_title, $exclude_sn = 0)
+{
+    global $xoopsDB;
+
+    $sql = 'SELECT COUNT(*) FROM `' . $xoopsDB->prefix('tad_evaluation') . '` WHERE `evaluation_title` = ? AND `evaluation_sn` != ?';
+    $result = Utility::query($sql, 'si', [(string) $evaluation_title, (int) $exclude_sn]) or Utility::web_error($sql, __FILE__, __LINE__);
+    list($count) = $xoopsDB->fetchRow($result);
+
+    return !empty($count);
 }
 
 //取得表單送出的評鑑標題（移除路徑字元），空白時退回上一頁
@@ -507,18 +531,15 @@ function save_tad_evaluation_files($evaluation_sn, $file_name, $file_sn, $cate_s
     $type = $is_file ? (string) mime_content_type($file_src) : '';
     $size = $is_file ? (int) filesize($file_src) : 0;
 
-    $filepart = explode('.', $file_name);
-    foreach ($filepart as $ff) {
-        $ext = $ff;
-    }
+    //顯示名稱為去掉副檔名的檔名；沒有副檔名（或以點開頭）時保留完整檔名
+    $dot = mb_strrpos($file_name, '.');
+    $file_desc = (false !== $dot && $dot > 0) ? mb_substr($file_name, 0, $dot) : $file_name;
 
-    $end = (mb_strlen($ext) + 1) * -1;
-    $file_desc = mb_substr($file_name, 0, $end);
-
+    //file_enable 為 enum('1','0')，寫入 '1' 避免嚴格模式下空字串寫入失敗
     $sql = 'INSERT INTO `' . $xoopsDB->prefix('tad_evaluation_files') . '`
     (`file_sn`, `cate_sn`, `evaluation_sn`, `file_name`, `file_size`, `file_type`, `file_desc`, `file_enable`, `file_sort`)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
-    Utility::query($sql, 'iiisisssi', [$file_sn, $cate_sn, $evaluation_sn, $file_name, $size, $type, $file_desc, '', $file_sn]) or Utility::web_error($sql, __FILE__, __LINE__);
+    Utility::query($sql, 'iiisisssi', [$file_sn, $cate_sn, $evaluation_sn, $file_name, $size, $type, $file_desc, '1', $file_sn]) or Utility::web_error($sql, __FILE__, __LINE__);
 
 }
 
@@ -560,22 +581,14 @@ function directory_list($directory_base_path = '')
     if ($handle = opendir($directory_base_path)) {
         while (false !== ($entry = readdir($handle))) {
             if ($entry != "." && $entry != "..") {
+                //保留作業系統編碼的原始名稱，顯示或寫入資料庫時再由 change_charset() 轉碼
                 $full_path = $directory_base_path . $entry;
-
-                // 使用 mb_convert_encoding 確保文件名編碼一致
-                $entry = Utility::is_utf8($entry) ? $entry : mb_convert_encoding($entry, 'UTF-8');
-                $full_path = Utility::is_utf8($full_path) ? $full_path : mb_convert_encoding($full_path, 'UTF-8');
 
                 if (is_dir($full_path)) {
                     $result_list[$entry] = directory_list($full_path);
                 } else {
-                    $path_parts = pathinfo($full_path);
-                    $ext = isset($path_parts['extension']) ? mb_strtolower($path_parts['extension']) : '';
-                    if (mb_strlen($ext) > 0 && mb_strlen($ext) <= 4) {
-                        $result_list[] = $entry;
-                    } else {
-                        $result_list[$entry] = directory_list($full_path);
-                    }
+                    //不是資料夾就當成檔案（含無副檔名或副檔名較長的檔案）
+                    $result_list[] = $entry;
                 }
             }
         }

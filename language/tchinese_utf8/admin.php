@@ -14,3 +14,5 @@ define('_MA_TADEVALUA_EVALUATION_PULL_TO_SORT', '拉動排序');
 define('_MA_TADEVALUA_EVALUATION_SAVE_SORT_FAIL', '更新失敗！');
 define('_MA_TADEVALUA_EVALUATION_SAVE_SORT_OK', '排序完成！');
 define('_MA_TADEVALUA_EVALUATION_TITLE_REQUIRED', '請填寫評鑑名稱（不可只有路徑符號）');
+define('_MA_TADEVALUA_EVALUATION_TITLE_EXISTS', '已有相同名稱的評鑑，請改用其他名稱');
+define('_MA_TADEVALUA_EVALUATION_DIR_EXISTS', '新名稱的資料夾已存在，原資料夾未改名；此評鑑改為使用既有資料夾，請確認內容後重新匯入');

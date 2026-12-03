@@ -9,25 +9,41 @@ xoops_loadLanguage('main', 'tadtools');
  * @return bool|false|string
  */
 
-//轉換編碼 （_CHARSET在後面時，$OS2Web為true，預設）
-function change_charset($str, $OS2Web = true)
+//取得檔案系統使用的編碼（偏好設定 os_charset 為 Auto 時自動判斷）
+function get_os_charset()
 {
     global $xoopsModuleConfig;
 
+    $os_charset = isset($xoopsModuleConfig['os_charset']) ? (string) $xoopsModuleConfig['os_charset'] : '';
+    if ('Auto' !== $os_charset && '' !== $os_charset) {
+        return $os_charset;
+    }
+
+    //Linux 一律 UTF-8；Windows 自 PHP 7.1 起檔案系統函式改用 UTF-8，舊版 PHP 才是 Big5
+    if (PATH_SEPARATOR === ':' || PHP_VERSION_ID >= 70100) {
+        return 'UTF-8';
+    }
+
+    return 'Big5';
+}
+
+//檔名編碼轉換（$OS2Web 為 true：作業系統→網頁；false：網頁→作業系統）
+function change_charset($str, $OS2Web = true)
+{
     // 避免 null 傳入 iconv() 造成棄用警告
     $str = (string) $str;
     if ('' === $str) {
         return $str;
     }
 
-    if ('Auto' !== $xoopsModuleConfig['os_charset'] and '' != $xoopsModuleConfig['os_charset']) {
-        $os_charset = $xoopsModuleConfig['os_charset'];
-    } else {
-        $os_charset = (PATH_SEPARATOR === ':') ? 'UTF-8' : 'Big5';
-    }
+    $os_charset = get_os_charset();
 
     if (_CHARSET != $os_charset) {
-        $str = $OS2Web ? iconv($os_charset, _CHARSET, $str) : iconv(_CHARSET, $os_charset, $str);
+        $converted = $OS2Web ? @iconv($os_charset, _CHARSET, $str) : @iconv(_CHARSET, $os_charset, $str);
+        //轉碼失敗時保留原字串，避免名稱變成空白
+        if (false !== $converted) {
+            $str = $converted;
+        }
     }
 
     if ($OS2Web and 'Big5' === $os_charset and _CHARSET === 'UTF-8') {
@@ -163,7 +179,8 @@ function db_files($admin_tool, $icon, $mode, $evaluation_sn, $of_cate_sn = 0, $l
         if ($cate_count) {
             //排序時限定本評鑑，並帶入 XOOPS Token
             $sort_url = 'save_sort.php?evaluation_sn=' . (int) $evaluation_sn . '&XOOPS_TOKEN_REQUEST=' . $GLOBALS['xoopsSecurity']->createToken();
-            $TreeTable = new TreeTable(false, 'cate_sn', 'of_cate_sn', "#treetbl{$treeID}", 'save_drag.php', '.folder', '#save_msg', true, '.sort', $sort_url, '#save_msg');
+            //不啟用拖曳搬移資料夾（post_url 留空），資料夾結構以實體目錄為準，只提供排序
+            $TreeTable = new TreeTable(false, 'cate_sn', 'of_cate_sn', "#treetbl{$treeID}", '', '.folder', '#save_msg', true, '.sort', $sort_url, '#save_msg');
             $TreeTable->render();
         }
         $data = "
@@ -283,11 +300,13 @@ function get_cate_files($evaluation_sn = '', $cate_sn = '')
         }
         $href = htmlspecialchars($href, ENT_QUOTES, 'UTF-8');
         $class = (empty($cate_sn)) ? '' : "class='child-of-cate_sn-_{$cate_sn}'";
+        //根目錄檔案沒有上層節點，不可指定 data-tt-parent-id，否則 treetable 初始化失敗
+        $parent = (empty($cate_sn)) ? '' : "data-tt-parent-id='{$cate_sn}'";
 
         $file_desc = htmlspecialchars((string) $file_desc, ENT_QUOTES, 'UTF-8');
         $_SESSION['file_count2']++;
         $data .= "
-        <tr data-tt-id='file_{$file_sn}' data-tt-parent-id='$cate_sn' id='file_sn-_{$file_sn}' $class style='letter-spacing: 0em;'>
+        <tr data-tt-id='file_{$file_sn}' {$parent} id='file_sn-_{$file_sn}' $class style='letter-spacing: 0em;'>
           <td style='font-size: 92%;padding:5px 0px;'>
             <a class=\"evaluation_fancy_{$evaluation_sn} iconize\" $other href=\"{$href}\" style='font-weight:normal;'>{$file_desc}</a>
           </td>

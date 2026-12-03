@@ -17,7 +17,8 @@ CREATE TABLE `tad_evaluation_cate` (
   `cate_desc` text NOT NULL COMMENT '分類說明',
   `cate_sort` smallint(6) unsigned NOT NULL DEFAULT '0' COMMENT '分類排序',
   `cate_enable` enum('1','0') NOT NULL COMMENT '開放觀看',
-  PRIMARY KEY (`cate_sn`,`evaluation_sn`)
+  PRIMARY KEY (`cate_sn`,`evaluation_sn`),
+  KEY `evaluation_of_cate` (`evaluation_sn`,`of_cate_sn`,`cate_sort`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8;
 
 CREATE TABLE `tad_evaluation_files` (
@@ -30,5 +31,6 @@ CREATE TABLE `tad_evaluation_files` (
   `file_desc` text NOT NULL COMMENT '文件說明',
   `file_enable` enum('1','0') NOT NULL COMMENT '開放觀看',
   `file_sort` smallint(6) unsigned NOT NULL DEFAULT '0' COMMENT '順序',
-  PRIMARY KEY (`file_sn`,`cate_sn`,`evaluation_sn`)
+  PRIMARY KEY (`file_sn`,`cate_sn`,`evaluation_sn`),
+  KEY `evaluation_cate_file` (`evaluation_sn`,`cate_sn`,`file_sort`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8;
