@@ -187,7 +187,8 @@ function update_tad_evaluation($evaluation_sn = '')
     $uid = ($xoopsUser) ? $xoopsUser->uid() : 0;
 
     $evaluation_title = get_post_evaluation_title();
-    if (evaluation_title_exists($evaluation_title, $evaluation_sn)) {
+    //只在名稱有變更時檢查重複，避免升級前已存在的同名評鑑無法修改其他欄位
+    if ($evaluation['evaluation_title'] !== $evaluation_title && evaluation_title_exists($evaluation_title, $evaluation_sn)) {
         redirect_header("main.php?evaluation_sn={$evaluation_sn}", 3, _MA_TADEVALUA_EVALUATION_TITLE_EXISTS);
     }
     $evaluation_description = Wcag::amend(Request::getText('evaluation_description', '', 'POST'));
