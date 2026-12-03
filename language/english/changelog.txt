@@ -1,3 +1,19 @@
+Tad Evaluation 3.1 (released on 2026-12-03)
+====================================
+1. Fix Chinese file and folder names becoming blank after import on Windows hosts
+2. Fix files without an extension or with a long extension being treated as folders
+3. Fix file sizes not being recorded for files in subfolders
+4. Fix root folder files appearing repeatedly in the file tree
+5. Fix sorting affecting other evaluations
+6. Evaluation names must be unique to prevent evaluations sharing the same folder
+7. Remove the non-functional folder drag-and-move feature
+8. Add indexes for category and file queries to speed up the file tree
+9. Fix the invalid SQL syntax used to check block templates during module update
+10. Security: delete, add, edit, import and sort now require a token; prevent XSS and path traversal
+11. Support PHP 8.3 - 8.5
+12. Fix the file tree failing to expand and sort when the root folder contains files
+13. Fix blank display names for files without an extension
+
 Tad Evaluation 3.0 (released on 2024-12-12)
 ====================================
 1. Support XOOPS 2.5.11
