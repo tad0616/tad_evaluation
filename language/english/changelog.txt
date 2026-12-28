@@ -1,3 +1,8 @@
+Tad Evaluation 3.2 (Released 2026-12-28)
+==================================================================
+1. Raise minimum requirements to PHP 8.3 and XOOPS 2.5.11
+2. Fix XOOPS 2.7.7 autoloader compatibility for module and tadtools classes
+
 Tad Evaluation 3.1 (released on 2026-12-03)
 ====================================
 1. Fix Chinese file and folder names becoming blank after import on Windows hosts
